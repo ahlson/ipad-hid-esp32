@@ -1,0 +1,22 @@
+menu "iPad HID TCP Control"
+
+config IPAD_WIFI_SSID
+    string "Wi-Fi SSID for ESP32 STA"
+    default ""
+    help
+        SSID of the local Wi-Fi network that Windows and the ESP32 use.
+
+config IPAD_WIFI_PASSWORD
+    string "Wi-Fi password for ESP32 STA"
+    default ""
+    help
+        Password of the local Wi-Fi network. Stored locally in sdkconfig only.
+
+config IPAD_TCP_PORT
+    int "TCP control port"
+    range 1024 65535
+    default 8888
+    help
+        LAN-only TCP port receiving HID commands from Windows.
+
+endmenu

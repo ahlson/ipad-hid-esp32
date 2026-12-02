@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>iPad HID 可视化控制器</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --panel:#ffffff; --ink:#1f2733; --muted:#6b7688;
+    --line:#e2e8f0; --brand:#3b6ef5; --brand-d:#2b57cc; --ok:#12a06a; --warn:#e8590c;
+    --shadow:0 6px 24px rgba(30,50,90,.08); --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 18px 40px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .logo{width:44px;height:44px;border-radius:13px;background:#3b6ef5;
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;box-shadow:var(--shadow)}
+  h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;box-shadow:var(--shadow)}
+  .icon-btn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:#fff;
+    color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;
+    font-size:17px;text-decoration:none;box-shadow:var(--shadow);transition:.15s;padding:0}
+  .icon-btn:hover{border-color:var(--brand);color:var(--brand);transform:translateY(-1px)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#c7ced9;transition:.2s}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(18,160,106,.15)}
+  .dot.off{background:#e04f5f;box-shadow:0 0 0 4px rgba(224,79,95,.13)}
+  .grid{display:grid;grid-template-columns:1.25fr .9fr;gap:18px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;box-shadow:var(--shadow)}
+  .card h2{font-size:14px;margin:0 0 14px;color:var(--muted);font-weight:600;
+    display:flex;align-items:center;gap:8px}
+  .card h2 .badge{font-size:11px;background:#eef3ff;color:var(--brand);padding:3px 9px;border-radius:999px;font-weight:600}
+
+  .pad{position:relative;width:100%;aspect-ratio:1.32/1;border-radius:18px;overflow:hidden;
+    background:#f3f6fc;border:2px solid #dce4f2;cursor:crosshair;touch-action:none;user-select:none}
+  .pad:active{border-color:var(--brand)}
+  .pad .grid-lines{position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(120,145,190,.10) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(120,145,190,.10) 1px,transparent 1px);
+    background-size:32px 32px}
+  .pad .cross{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);
+    pointer-events:none;opacity:.5}
+  .pad .hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+    font-size:12px;color:var(--muted);background:rgba(255,255,255,.8);padding:5px 12px;border-radius:999px;
+    pointer-events:none;white-space:nowrap}
+  .pad .cursor{position:absolute;width:16px;height:16px;border:2px solid var(--brand);border-radius:50%;
+    pointer-events:none;transform:translate(-50%,-50%);opacity:0;transition:opacity .2s;
+    background:rgba(59,110,245,.12)}
+  .pad .cursor.show{opacity:1}
+  .pad .gesture{position:absolute;top:14px;left:14px;font-size:12px;color:var(--brand);
+    background:rgba(255,255,255,.85);padding:5px 11px;border-radius:9px;pointer-events:none;opacity:0;transition:.2s}
+  .pad .gesture.show{opacity:1}
+
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:11px;
+    padding:10px 15px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px}
+  .btn:hover{border-color:var(--brand);color:var(--brand);transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .btn.primary:hover{background:var(--brand-d);color:#fff}
+  .btn.warn{color:var(--warn)}
+  .btn.sm{padding:8px 12px;font-size:12.5px;min-height:36px}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .btn.on{background:#eef3ff;border-color:var(--brand);color:var(--brand)}
+
+  .field{display:flex;gap:8px;margin-bottom:12px}
+  input[type=text]{flex:1;min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px 13px;
+    font-size:14px;outline:none;font-family:inherit}
+  input[type=text]:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(59,110,245,.12)}
+  .sens{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .sens input[type=range]{flex:1;accent-color:var(--brand)}
+  .kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .kgrid .btn{padding:9px 6px;font-size:12.5px;min-height:40px}
+  .log{margin-top:12px;background:#0f1524;color:#c8d6f5;border-radius:11px;padding:12px 14px;
+    height:132px;overflow-y:auto;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.7}
+  .log .t{color:#5d6b8c}.log .ok{color:#5ce0a8}.log .er{color:#ff8a94}.log .me{color:#8fb6ff}
+  .cfg{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  .cfg input{width:150px;flex:none}
+  .cfg label{font-size:12.5px;color:var(--muted)}
+  .tip{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}
+  .tip b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap" id="root">
+  <header>
+    <div class="logo">⌘</div>
+    <div>
+      <h1>iPad HID 可视化控制器</h1>
+      <div class="sub">浏览器 → Wi-Fi → ESP32-S3 → USB HID → iPad Air 5</div>
+    </div>
+    <div class="top-actions">
+      <div class="status"><span id="dot" class="dot"></span><span id="statusText">检测中…</span></div>
+      <a class="icon-btn" id="githubBtn" href="https://github.com/" target="_blank" rel="noopener" title="GitHub 源码与教程">⌘</a>
+      <button class="icon-btn" id="fullscreenBtn" title="全屏 / 退出全屏">⛶</button>
+    </div>
+  </header>
+
+  <div class="cfg card" style="padding:12px 16px">
+    <label>ESP32 地址</label>
+    <input type="text" id="host" value="192.168.2.230">
+    <label>端口</label>
+    <input type="text" id="port" value="8888" style="width:74px">
+    <button class="btn sm primary" id="applyBtn">应用连接</button>
+    <button class="btn sm" id="pingBtn">测试 PING</button>
+    <button class="btn sm" id="tutorialBtn">教程</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>触控板 <span class="badge">移动 / 滑动 / 点击</span></h2>
+      <div class="pad" id="pad">
+        <div class="grid-lines"></div>
+        <svg class="cross" viewBox="0 0 34 34"><circle cx="17" cy="17" r="10" fill="none" stroke="#3b6ef5" stroke-width="1.5"/><path d="M17 0v9M17 25v9M0 17h9M25 17h9" stroke="#3b6ef5" stroke-width="1.5"/></svg>
+        <div class="cursor" id="padCursor"></div>
+        <div class="gesture" id="gesture"></div>
+        <div class="hint">移动=指针 · 轻点=单击 · 按住滑=手指滑动屏幕 · 滚轮=滚动</div>
+      </div>
+      <div class="row">
+        <button class="btn primary" data-cmd="CLICK left 1">左键单击</button>
+        <button class="btn" data-cmd="CLICK left 2">双击</button>
+        <button class="btn" data-cmd="CLICK right 1">右键</button>
+        <button class="btn" data-cmd="CLICK middle 1">中键</button>
+        <button class="btn on" id="modeBtn" title="切换：滑动 / 拖拽">模式：滑动</button>
+      </div>
+      <div class="sens">
+        <span>灵敏度</span>
+        <input type="range" id="sens" min="2" max="20" value="7">
+        <span id="sensVal">×7</span>
+      </div>
+      <div class="tip">
+        <b>滑动模式</b>（默认）：按住拖=像手指滑动屏幕（滚轮滚动），不会选中元素。<br>
+        <b>拖拽模式</b>：按住拖=按下左键拖动（拖文件、框选）。点"模式"按钮切换。<br>
+        移动是<b>相对位移</b>；若指针不动，请先点亮 iPad 屏幕并确认已出现鼠标指针。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>键盘与快捷操作 <span class="badge">打字 / 组合键</span></h2>
+      <div class="field">
+        <input type="text" id="textInput" placeholder="输入文字后回车发送…" autocomplete="off">
+        <button class="btn primary" id="typeBtn">发送</button>
+      </div>
+      <div class="kgrid">
+        <button class="btn" data-cmd="KEY ENTER">Enter</button>
+        <button class="btn" data-cmd="KEY TAB">Tab</button>
+        <button class="btn" data-cmd="KEY ESC">Esc</button>
+        <button class="btn" data-cmd="KEY BACKSPACE">退格</button>
+        <button class="btn" data-cmd="KEY DELETE">Delete</button>
+        <button class="btn" data-cmd="KEY SPACE">空格</button>
+        <button class="btn" data-cmd="KEY GUI+C">复制</button>
+        <button class="btn" data-cmd="KEY GUI+V">粘贴</button>
+        <button class="btn" data-cmd="KEY GUI+A">全选</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn sm" data-cmd="KEY UP">↑</button>
+        <button class="btn sm" data-cmd="KEY DOWN">↓</button>
+        <button class="btn sm" data-cmd="KEY LEFT">←</button>
+        <button class="btn sm" data-cmd="KEY RIGHT">→</button>
+        <button class="btn sm" data-cmd="STATUS">状态</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sm" id="scrollUpBtn">上滚</button>
+        <button class="btn sm" id="scrollDownBtn">下滚</button>
+        <button class="btn sm" id="clearLog">清空日志</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>命令日志 <span class="badge">实时</span></h2>
+    <div class="log" id="log"></div>
+    <div class="tip">
+      组合键已改为 iPadOS 习惯的 GUI(⌘)+C/V/A。从烧录开始的详细教程见右上角 GitHub 按钮。
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const logEl = $('log'), dot=$('dot'), statusText=$('statusText');
+  let queue = Promise.resolve();
+  const GITHUB_URL = 'https://github.com/ahlson/ipad-hid-esp32';
+
+  function log(msg, cls){
+    const t = new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    const div = document.createElement('div');
+    div.innerHTML = '<span class="t">['+t+']</span> <span class="'+(cls||'')+'">'+msg+'</span>';
+    logEl.appendChild(div);
+    logEl.scrollTop = logEl.scrollHeight;
+    while(logEl.children.length>200) logEl.removeChild(logEl.firstChild);
+  }
+
+  function send(cmd){
+    queue = queue.then(async () => {
+      try{
+        const r = await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({cmd})});
+        const j = await r.json();
+        log('<span class="me">→</span> '+cmd+' <span class="'+(j.ok?'ok':'er')+'">'+j.reply+'</span>');
+        return j;
+      }catch(e){ log('<span class="er">✗ '+cmd+' 失败: '+e.message+'</span>'); return {ok:false,reply:String(e)}; }
+    });
+    return queue;
+  }
+
+  async function health(){
+    try{
+      const r = await fetch('/health'); const j = await r.json();
+      if(j.ok){ dot.className='dot on'; statusText.textContent='已连接 '+j.host+':'+j.port; }
+      else{ dot.className='dot off'; statusText.textContent='离线 ('+j.reply+')'; }
+    }catch(e){ dot.className='dot off'; statusText.textContent='服务器未启动'; }
+  }
+
+  document.querySelectorAll('[data-cmd]').forEach(function(b){
+    b.addEventListener('click',function(){ send(b.getAttribute('data-cmd')); });
+  });
+
+  $('pingBtn').addEventListener('click',health);
+  $('applyBtn').addEventListener('click',async function(){
+    const host=$('host').value.trim(), port=$('port').value.trim();
+    await fetch('/endpoint',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({host:host,port:port})});
+    log('已设置目标 '+host+':'+port);
+    health();
+  });
+  $('clearLog').addEventListener('click',function(){ logEl.innerHTML=''; });
+
+  function scrollWheel(amount){ send('WHEEL '+amount); }
+  $('scrollUpBtn').addEventListener('click',function(){ scrollWheel(-4); });
+  $('scrollDownBtn').addEventListener('click',function(){ scrollWheel(4); });
+
+  function doType(){
+    const v=$('textInput').value;
+    if(!v) return;
+    send('TYPE '+v);
+    $('textInput').value='';
+  }
+  $('typeBtn').addEventListener('click',doType);
+  $('textInput').addEventListener('keydown',function(e){ if(e.key==='Enter'){e.preventDefault();doType();} });
+
+  const sens=$('sens'); sens.addEventListener('input',function(){ $('sensVal').textContent='×'+sens.value; });
+
+  $('fullscreenBtn').addEventListener('click',async function(){
+    try{
+      if(!document.fullscreenElement){ await document.documentElement.requestFullscreen(); }
+      else{ await document.exitFullscreen(); }
+    }catch(e){ log('<span class="er">全屏失败: '+e.message+'</span>'); }
+  });
+  document.addEventListener('fullscreenchange',function(){
+    $('fullscreenBtn').title = document.fullscreenElement ? '退出全屏' : '全屏';
+  });
+
+  if(GITHUB_URL && GITHUB_URL.indexOf('__')!==0){ $('githubBtn').href = GITHUB_URL; }
+  $('tutorialBtn').addEventListener('click',function(){
+    if(GITHUB_URL && GITHUB_URL.indexOf('__')!==0){ window.open(GITHUB_URL+'/blob/main/README.md','_blank'); }
+    else{ log('<span class="er">教程链接尚未配置</span>'); }
+  });
+
+  // ---- Trackpad: swipe (wheel) by default, toggle to drag ----
+  const pad=$('pad'), cur=$('padCursor'), gesture=$('gesture');
+  let lastX=null,lastY=null,downT=0,downX=0,downY=0;
+  let movedWhileDown=false, mode='swipe';
+  let accX=0, accY=0, accWheel=0, lastMoveSent=0, lastWheelSent=0;
+  const SCALE = function(){ return Number(sens.value); };
+
+  function pos(e){ return {x:e.clientX,y:e.clientY}; }
+  function showCursor(x,y){
+    const r=pad.getBoundingClientRect();
+    cur.style.left=(x-r.left)+'px'; cur.style.top=(y-r.top)+'px'; cur.classList.add('show');
+  }
+  function showGesture(t){ gesture.textContent=t; gesture.classList.add('show');
+    clearTimeout(showGesture._t); showGesture._t=setTimeout(function(){gesture.classList.remove('show');},700); }
+
+  function flushMove(){
+    if(Math.abs(accX)<1 && Math.abs(accY)<1) return;
+    const dx=Math.round(accX), dy=Math.round(accY);
+    accX=0; accY=0; lastMoveSent=Date.now();
+    send('MOVE '+dx+' '+dy);
+  }
+  function flushWheel(){
+    if(Math.abs(accWheel)<1) return;
+    const a=Math.round(accWheel);
+    accWheel=0; lastWheelSent=Date.now();
+    send('WHEEL '+a); showGesture(a>0?'下滑':'上滑');
+  }
+
+  $('modeBtn').addEventListener('click',function(){
+    mode = mode==='swipe' ? 'drag' : 'swipe';
+    $('modeBtn').textContent = '模式：'+(mode==='swipe'?'滑动':'拖拽');
+    $('modeBtn').classList.toggle('on', mode==='swipe');
+  });
+
+  pad.addEventListener('pointerdown',function(e){
+    pad.setPointerCapture(e.pointerId);
+    const p=pos(e); lastX=p.x; lastY=p.y; downX=p.x; downY=p.y; downT=Date.now();
+    movedWhileDown=false; showCursor(p.x,p.y);
+  });
+  pad.addEventListener('pointermove',function(e){
+    const p=pos(e); showCursor(p.x,p.y);
+    if(lastX===null){ lastX=p.x; lastY=p.y; return; }
+    const dx=p.x-lastX, dy=p.y-lastY;
+    lastX=p.x; lastY=p.y;
+    const holding = downT>0;
+
+    if(holding && Math.hypot(p.x-downX,p.y-downY)>6){
+      if(!movedWhileDown){
+        movedWhileDown=true;
+        if(mode==='drag'){ send('DOWN left'); showGesture('拖拽中'); }
+        else{ showGesture('滑动中'); }
+      }
+      if(mode==='swipe'){
+        accWheel += dy * SCALE()/7 * 1.2;
+        if(Date.now()-lastWheelSent>50) flushWheel();
+      }
+    }
+
+    if(!(holding && mode==='swipe')){
+      accX += dx*SCALE()/7; accY += dy*SCALE()/7;
+      if(Date.now()-lastMoveSent>40) flushMove();
+    }
+  });
+  pad.addEventListener('pointerup',function(){
+    if(mode==='swipe'){ flushWheel(); }
+    else{
+      flushMove();
+      if(movedWhileDown){ send('UP'); showGesture('完成拖拽'); }
+    }
+    if(!movedWhileDown && Date.now()-downT<350) send('CLICK left 1');
+    downT=0; movedWhileDown=false;
+  });
+  pad.addEventListener('pointerleave',function(){ cur.classList.remove('show'); lastX=lastY=null; });
+
+  let wheelAccum=0;
+  pad.addEventListener('wheel',function(e){
+    e.preventDefault();
+    wheelAccum += e.deltaY;
+    if(Math.abs(wheelAccum)>40){
+      const a = Math.max(-8,Math.min(8,Math.round(wheelAccum/40)));
+      send('WHEEL '+a);
+      wheelAccum=0;
+    }
+  },{passive:false});
+
+  log('控制器已就绪，正在检测连接…','t');
+  health();
+  setInterval(health,15000);
+})();
+</script>
+</body>
+</html>

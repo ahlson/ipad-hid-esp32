@@ -1,0 +1,17 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "hid_device.c"
+        "usb_descriptors.c"
+        "wifi_sta.c"
+        "tcp_server.c"
+    REQUIRES
+        esp_tinyusb
+        esp_wifi
+        esp_netif
+        esp_event
+        lwip
+        nvs_flash
+    INCLUDE_DIRS
+        "."
+)
