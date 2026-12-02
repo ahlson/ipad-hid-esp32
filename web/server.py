@@ -11,11 +11,15 @@ Then open: http://127.0.0.1:8765/
 """
 
 import json
+import os
 import socket
 import threading
 import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
+
+# index.html lives next to this script (works from any directory / repo clone)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Default ESP32 LAN endpoint (can be changed from the page at runtime)
 DEFAULT_HOST = "192.168.2.230"
@@ -106,14 +110,28 @@ class Handler(BaseHTTPRequestHandler):
         if "/cmd" in (self.path or ""):
             pass
 
+    def _cors_headers(self):
+        # Allow the page to be served from Cloudflare Pages / any origin while
+        # the API stays on the user's localhost bridge.
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
     def _send_json(self, obj, status=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self._cors_headers()
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        # CORS preflight for cross-origin fetch from the Cloudflare-hosted page.
+        self.send_response(204)
+        self._cors_headers()
+        self.end_headers()
 
     def _send_file(self, path, content_type):
         try:
@@ -133,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
             self._send_file(
-                r"C:\ESP32\ipad-hid-esp32\web\index.html",
+                os.path.join(BASE_DIR, "index.html"),
                 "text/html; charset=utf-8",
             )
         elif path == "/health":

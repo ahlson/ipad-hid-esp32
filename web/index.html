@@ -189,6 +189,11 @@
   const logEl = $('log'), dot=$('dot'), statusText=$('statusText');
   let queue = Promise.resolve();
   const GITHUB_URL = 'https://github.com/ahlson/ipad-hid-esp32';
+  // Cloud-ready: when served from Cloudflare (or any non-local origin),
+  // route API calls to the user's local bridge server instead of the CDN domain.
+  const IS_LOCAL = (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port === '8765';
+  const API_BASE = IS_LOCAL ? '' : (localStorage.getItem('bridgeUrl') || 'http://127.0.0.1:8765');
+  function api(path){ return API_BASE.replace(/\/$/,'') + path; }
 
   function log(msg, cls){
     const t = new Date().toLocaleTimeString('zh-CN',{hour12:false});
@@ -202,7 +207,7 @@
   function send(cmd){
     queue = queue.then(async () => {
       try{
-        const r = await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+        const r = await fetch(api('/cmd'),{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({cmd})});
         const j = await r.json();
         log('<span class="me">→</span> '+cmd+' <span class="'+(j.ok?'ok':'er')+'">'+j.reply+'</span>');
@@ -214,7 +219,7 @@
 
   async function health(){
     try{
-      const r = await fetch('/health'); const j = await r.json();
+      const r = await fetch(api('/health')); const j = await r.json();
       if(j.ok){ dot.className='dot on'; statusText.textContent='已连接 '+j.host+':'+j.port; }
       else{ dot.className='dot off'; statusText.textContent='离线 ('+j.reply+')'; }
     }catch(e){ dot.className='dot off'; statusText.textContent='服务器未启动'; }
@@ -227,7 +232,7 @@
   $('pingBtn').addEventListener('click',health);
   $('applyBtn').addEventListener('click',async function(){
     const host=$('host').value.trim(), port=$('port').value.trim();
-    await fetch('/endpoint',{method:'POST',headers:{'Content-Type':'application/json'},
+    await fetch(api('/endpoint'),{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({host:host,port:port})});
     log('已设置目标 '+host+':'+port);
     health();
